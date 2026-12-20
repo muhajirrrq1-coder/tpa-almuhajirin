@@ -10,7 +10,7 @@ function corsHeaders(request, env) {
 
   return {
     "Access-Control-Allow-Origin": origin,
-    "Access-Control-Allow-Methods": "GET, POST, PATCH, DELETE, OPTIONS",
+    "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
     "Access-Control-Allow-Headers": "Content-Type, Authorization",
     "Vary": "Origin",
   };
@@ -262,9 +262,85 @@ async function handle(request, env) {
     return json({ ok: true, token, expiresIn: 28800 }, 200, originHeaders);
   }
 
+  if (request.method === "GET" && path === "/api/site/content") {
+    const result = await env.DB.prepare(
+      "SELECT section, data_json, updated_at FROM site_content ORDER BY section"
+    ).all();
+
+    const content = {};
+    for (const row of result.results || []) {
+      try {
+        content[row.section] = JSON.parse(row.data_json);
+      } catch {
+        return json({ error: "Data konten server tidak valid." }, 500, originHeaders);
+      }
+    }
+
+    return json({ ok: true, content }, 200, originHeaders);
+  }
+
   if (path.startsWith("/api/admin/")) {
     if (!(await requireAdmin(request, env))) {
       return json({ error: "Sesi admin tidak valid atau sudah berakhir." }, 401, originHeaders);
+    }
+
+    const contentMatch = path.match(/^\/api\/admin\/content\/([a-z]+)$/);
+    const allowedSections = new Set([
+      "settings", "schedules", "teachers", "programs",
+      "gallery", "achievements", "news", "curriculum"
+    ]);
+
+    if (contentMatch && request.method === "POST") {
+      const section = contentMatch[1];
+      if (!allowedSections.has(section)) {
+        return json({ error: "Bagian konten tidak diizinkan." }, 400, originHeaders);
+      }
+
+      const body = await readBody(request, 1_400_000);
+      if (!body || !Object.prototype.hasOwnProperty.call(body, "data")) {
+        return json({ error: "Data tidak valid atau melebihi batas 1,4 MB." }, 400, originHeaders);
+      }
+      if (!body.data || typeof body.data !== "object") {
+        return json({ error: "Format bagian konten tidak valid." }, 400, originHeaders);
+      }
+
+      const dataJson = JSON.stringify(body.data);
+      if (new TextEncoder().encode(dataJson).byteLength > 1_350_000) {
+        return json({ error: "Ukuran bagian konten melebihi batas aman 1,35 MB." }, 413, originHeaders);
+      }
+
+      const result = await env.DB.prepare(
+        "INSERT OR IGNORE INTO site_content (section, data_json, updated_at) VALUES (?, ?, ?)"
+      ).bind(section, dataJson, Math.floor(Date.now() / 1000)).run();
+
+      return json({ ok: true, section, imported: Number(result.meta?.changes || 0) > 0 }, 200, originHeaders);
+    }
+
+    if (contentMatch && request.method === "PUT") {
+      const section = contentMatch[1];
+      if (!allowedSections.has(section)) {
+        return json({ error: "Bagian konten tidak diizinkan." }, 400, originHeaders);
+      }
+
+      const body = await readBody(request, 1_400_000);
+      if (!body || !Object.prototype.hasOwnProperty.call(body, "data")) {
+        return json({ error: "Data tidak valid atau melebihi batas 1,4 MB." }, 400, originHeaders);
+      }
+
+      if (!body.data || typeof body.data !== "object") {
+        return json({ error: "Format bagian konten tidak valid." }, 400, originHeaders);
+      }
+
+      const dataJson = JSON.stringify(body.data);
+      if (new TextEncoder().encode(dataJson).byteLength > 1_400_000) {
+        return json({ error: "Ukuran bagian konten melebihi batas 1,4 MB." }, 413, originHeaders);
+      }
+
+      await env.DB.prepare(
+        "INSERT INTO site_content (section, data_json, updated_at) VALUES (?, ?, ?) ON CONFLICT(section) DO UPDATE SET data_json = excluded.data_json, updated_at = excluded.updated_at"
+      ).bind(section, dataJson, Math.floor(Date.now() / 1000)).run();
+
+      return json({ ok: true, section }, 200, originHeaders);
     }
 
     if (request.method === "GET" && path === "/api/admin/registrations") {

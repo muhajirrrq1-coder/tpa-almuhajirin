@@ -2178,7 +2178,24 @@ body[data-site-theme="green"] #admin-modal #admin-content [data-managed-delete],
   </div>
 
   <!-- MODAL: Panel Admin Lembaga -->
-  <div id="admin-modal" class="modal-backdrop fixed inset-0 z-[95] bg-black/80 backdrop-blur-md flex items-center justify-center p-3 sm:p-5">
+
+<div id="admin-login-modal" class="modal-backdrop fixed inset-0 z-[110] bg-black/85 backdrop-blur-md flex items-center justify-center p-4">
+  <div class="modal-panel glass-card rounded-3xl w-full max-w-sm p-6">
+    <div class="text-center mb-5">
+      <div class="mx-auto mb-3 w-12 h-12 rounded-2xl bg-emerald-500/20 flex items-center justify-center text-emerald-300"><i data-lucide="shield-check" class="w-6 h-6"></i></div>
+      <h3 class="text-white text-xl font-bold">Login Pengelola</h3>
+      <p class="text-sm text-slate-400 mt-1">Masukkan password Admin untuk melanjutkan.</p>
+    </div>
+    <form id="admin-login-form" class="space-y-4">
+      <input id="admin-login-password" type="password" autocomplete="current-password" required placeholder="Password Admin" class="w-full rounded-xl bg-white/5 border border-white/15 px-4 py-3 text-white">
+      <p id="admin-login-error" class="text-sm text-red-400" role="alert"></p>
+      <button id="admin-login-submit" type="submit" class="w-full rounded-xl bg-emerald-600 text-white font-bold py-3">Masuk ke Panel Admin</button>
+      <button type="button" data-close-modal="admin-login-modal" class="w-full text-sm text-slate-400 py-2">Batal</button>
+    </form>
+  </div>
+</div>
+
+<div id="admin-modal" class="modal-backdrop fixed inset-0 z-[95] bg-black/80 backdrop-blur-md flex items-center justify-center p-3 sm:p-5">
     <div class="modal-panel glass-card rounded-3xl max-w-4xl w-full max-h-[90vh] flex flex-col overflow-hidden">
       <div class="px-6 py-4 border-b border-white/10 flex items-center justify-between gap-3">
         <div class="flex items-center gap-2.5">
@@ -2314,9 +2331,147 @@ body[data-site-theme="green"] #admin-modal #admin-content [data-managed-delete],
     function saveState() {
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        scheduleRemoteSync();
       } catch (e) {
         showToast('Penyimpanan browser penuh, perubahan sementara hanya aktif di sesi ini.', 'warn');
       }
+    }
+
+
+    const CONTENT_SECTIONS = [
+      'settings', 'schedules', 'teachers', 'programs',
+      'gallery', 'achievements', 'news', 'curriculum'
+    ];
+    const HAD_LOCAL_SAVED_DATA = localStorage.getItem(STORAGE_KEY) !== null;
+    let remoteContentReady = false;
+    let remoteSyncEnabled = false;
+    let remoteSections = new Set();
+    let lastSyncedContent = null;
+    let remoteSyncTimer = null;
+    let remoteSyncBusy = false;
+
+    function scheduleRemoteSync() {
+      if (!remoteContentReady || !remoteSyncEnabled || !getAdminToken()) return;
+      clearTimeout(remoteSyncTimer);
+      remoteSyncTimer = setTimeout(syncChangedContent, 900);
+    }
+
+    async function syncChangedContent() {
+      if (remoteSyncBusy || !remoteContentReady || !getAdminToken()) return;
+      remoteSyncBusy = true;
+      let changed = false;
+      try {
+        for (const section of CONTENT_SECTIONS) {
+          const current = JSON.stringify(state[section]);
+          const previous = JSON.stringify(lastSyncedContent?.[section]);
+          if (current === previous) continue;
+
+          const method = remoteSections.has(section) ? 'PUT' : 'POST';
+          const response = await fetch(
+            ADMIN_API + '/api/admin/content/' + section,
+            {
+              method,
+              headers: {
+                'Content-Type': 'application/json',
+                'Authorization': 'Bearer ' + getAdminToken()
+              },
+              body: JSON.stringify({ data: state[section] })
+            }
+          );
+          const result = await response.json();
+          if (!response.ok) throw new Error(result.error || 'Gagal menyinkronkan ' + section + '.');
+
+          if (method === 'POST' && !result.imported) {
+            const latest = await fetch(ADMIN_API + '/api/site/content');
+            const remote = await latest.json();
+            if (remote.content && Object.prototype.hasOwnProperty.call(remote.content, section)) {
+              state[section] = remote.content[section];
+              lastSyncedContent[section] = structuredClone(remote.content[section]);
+              remoteSections.add(section);
+              localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+            }
+          } else {
+            remoteSections.add(section);
+            lastSyncedContent[section] = structuredClone(state[section]);
+          }
+          changed = true;
+        }
+        if (changed) showToast('Perubahan berhasil disinkronkan ke server.', 'success');
+      } catch (error) {
+        showToast(error.message || 'Sinkronisasi gagal. Data lokal tetap tersimpan.', 'warn');
+      } finally {
+        remoteSyncBusy = false;
+
+      }
+    }
+
+    async function loadRemoteContent() {
+      try {
+        const response = await fetch(ADMIN_API + '/api/site/content');
+        if (!response.ok) throw new Error('Server konten tidak tersedia.');
+        const result = await response.json();
+        if (!result.ok || !result.content) throw new Error('Format data server tidak valid.');
+
+        remoteSections = new Set(Object.keys(result.content).filter(
+          key => CONTENT_SECTIONS.includes(key)
+        ));
+
+        for (const section of remoteSections) {
+          state[section] = result.content[section];
+        }
+        if (remoteSections.has('settings')) {
+          state.settings = { ...DEFAULT_STATE.settings, ...(result.content.settings || {}) };
+        }
+
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        lastSyncedContent = structuredClone(state);
+        remoteContentReady = true;
+        remoteSyncEnabled = remoteSections.size > 0;
+
+        applySettingsToUI();
+        renderSchedules();
+        renderTeachers();
+        renderPortfolioTab('program');
+        renderNewsSection();
+        renderNewsPage();
+        renderGallery();
+        updateContactWhatsApp();
+        if (window.lucide) lucide.createIcons();
+      } catch (error) {
+        remoteContentReady = false;
+        console.warn('Konten server belum dimuat:', error.message);
+      }
+    }
+
+    async function importLocalContentToServer() {
+      if (!getAdminToken()) throw new Error('Silakan login sebagai Admin.');
+      if (!HAD_LOCAL_SAVED_DATA) {
+        throw new Error('Belum ada data tersimpan di perangkat ini untuk diimpor.');
+      }
+
+      let imported = 0;
+      let skipped = 0;
+      for (const section of CONTENT_SECTIONS) {
+        const response = await fetch(
+          ADMIN_API + '/api/admin/content/' + section,
+          {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': 'Bearer ' + getAdminToken()
+            },
+            body: JSON.stringify({ data: state[section] })
+          }
+        );
+        const result = await response.json();
+        if (!response.ok) throw new Error(section + ': ' + (result.error || 'Impor gagal.'));
+        if (result.imported) imported++;
+        else skipped++;
+      }
+
+      await loadRemoteContent();
+      remoteSyncEnabled = true;
+      return { imported, skipped };
     }
 
     let state = loadState();
@@ -3027,11 +3182,72 @@ document.querySelectorAll('[data-jump-section]').forEach(b => b.addEventListener
     /* =====================================================================
        11. BUILT-IN ADMIN PANEL (Identitas, Logo, Pendaftar, CSV, Backup JSON)
        ===================================================================== */
-    let currentAdminTab = 'identitas';
-    function openAdminPanel() {
-      renderAdminTab(currentAdminTab);
-      openModal('admin-modal');
+    const ADMIN_API = 'https://tpa-almuhajirin-api.muhajirrrq1.workers.dev';
+const ADMIN_SESSION_KEY = 'tpa_admin_session_v1';
+
+function getAdminToken() {
+  try {
+    const session = JSON.parse(sessionStorage.getItem(ADMIN_SESSION_KEY) || 'null');
+    if (!session?.token || Date.now() >= session.expiresAt) {
+      sessionStorage.removeItem(ADMIN_SESSION_KEY);
+      return null;
     }
+    return session.token;
+  } catch {
+    sessionStorage.removeItem(ADMIN_SESSION_KEY);
+    return null;
+  }
+}
+
+let currentAdminTab = 'identitas';
+
+function openAdminPanel() {
+  if (getAdminToken()) {
+    renderAdminTab(currentAdminTab);
+    openModal('admin-modal');
+    return;
+  }
+  document.getElementById('admin-login-password').value = '';
+  document.getElementById('admin-login-error').textContent = '';
+  openModal('admin-login-modal');
+  setTimeout(() => document.getElementById('admin-login-password').focus(), 100);
+}
+
+document.getElementById('admin-login-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  const button = document.getElementById('admin-login-submit');
+  const passwordInput = document.getElementById('admin-login-password');
+  const errorBox = document.getElementById('admin-login-error');
+  button.disabled = true;
+  button.textContent = 'Memeriksa...';
+  errorBox.textContent = '';
+
+  try {
+    const response = await fetch(ADMIN_API + '/api/admin/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ password: passwordInput.value })
+    });
+    const result = await response.json();
+    if (!response.ok || !result.ok || !result.token) throw new Error(result.error || 'Login gagal.');
+
+    sessionStorage.setItem(ADMIN_SESSION_KEY, JSON.stringify({
+      token: result.token,
+      expiresAt: Date.now() + (Number(result.expiresIn) || 28800) * 1000
+    }));
+    passwordInput.value = '';
+    closeModal('admin-login-modal');
+    renderAdminTab(currentAdminTab);
+    openModal('admin-modal');
+  } catch (error) {
+    errorBox.textContent = error.message === 'Failed to fetch'
+      ? 'Tidak dapat terhubung ke server. Periksa koneksi.'
+      : error.message;
+  } finally {
+    button.disabled = false;
+    button.textContent = 'Masuk ke Panel Admin';
+  }
+});
     document.getElementById('open-admin-btn').addEventListener('click', openAdminPanel);
     document.getElementById('mobile-admin-btn').addEventListener('click', () => {
       mobileMenu.classList.add('closed');
@@ -3137,6 +3353,14 @@ document.querySelectorAll('[data-jump-section]').forEach(b => b.addEventListener
       if (tab === 'identitas') {
         const s = state.settings;
         box.innerHTML = `
+          <div class="mb-5 p-4 rounded-2xl border border-emerald-400/20 bg-emerald-500/5 space-y-3">
+            <div>
+              <h3 class="text-sm font-semibold text-emerald-200">Sinkronisasi Data Website</h3>
+              <p class="text-xs text-slate-400 mt-1">Bagian konten yang sudah tersimpan di server: ${remoteSections.size} dari ${CONTENT_SECTIONS.length}.</p>
+              <p class="text-xs text-slate-400 mt-1">Impor hanya mengisi bagian yang belum ada. Data server yang sudah tersimpan tidak akan ditimpa.</p>
+            </div>
+            <button type="button" id="admin-import-content" ${HAD_LOCAL_SAVED_DATA ? '' : 'disabled'} class="btn-primary px-4 py-2.5 rounded-xl text-xs font-semibold disabled:opacity-40 disabled:cursor-not-allowed">Impor Data Perangkat Ini ke Server</button>
+          </div>
           <form id="admin-settings-form" class="space-y-4">
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div><label class="text-xs text-slate-400 block mb-1">Nama Lembaga</label><input id="adm-name" value="${escapeAttr(s.name)}" class="w-full px-3.5 py-2.5 rounded-xl bg-white/5 border border-white/12 text-sm text-white" /></div>
@@ -3172,6 +3396,28 @@ document.querySelectorAll('[data-jump-section]').forEach(b => b.addEventListener
               </div>
               <button type="submit" class="btn-primary px-5 py-2.5 rounded-xl text-xs font-semibold">Simpan Pengaturan Reveal</button>
             </form>`;
+        document.getElementById('admin-import-content').addEventListener('click', async e => {
+          const button = e.currentTarget;
+          const ok = await confirmAdminAction(
+            'Impor data ke server?',
+            remoteSections.size
+              ? 'Data lokal hanya akan mengisi bagian yang masih kosong. Data server yang sudah ada tetap dipertahankan.'
+              : 'Seluruh bagian konten lokal akan disalin ke server. Data lokal tetap disimpan di perangkat.',
+            'Ya, impor'
+          );
+          if (!ok) return;
+          button.disabled = true;
+          button.textContent = 'Mengimpor data...';
+          try {
+            const result = await importLocalContentToServer();
+            renderAdminTab('identitas');
+            showToast('Impor selesai: ' + result.imported + ' bagian baru, ' + result.skipped + ' bagian dilewati.', 'success');
+          } catch (error) {
+            button.disabled = false;
+            button.textContent = 'Coba Impor Lagi';
+            showToast(error.message || 'Impor gagal. Data lokal tetap tersimpan.', 'warn');
+          }
+        });
         document.getElementById('adm-logo').addEventListener('change', e => {
           const f = e.target.files?.[0];
           if (!f) return;
@@ -3824,6 +4070,7 @@ document.querySelectorAll('[data-jump-section]').forEach(b => b.addEventListener
       updateNavIndicator('beranda');
       updatePortfolioSlider();
     });
+    loadRemoteContent();
   </script>
 
 <script>
