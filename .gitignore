@@ -1,0 +1,14 @@
+index-original-backup.html
+.dev.vars
+.env
+.env.*
+!.env.example
+node_modules/
+.wrangler/
+.DS_Store
+
+# Backup lokal dan file pengembangan
+index-before-*.html
+blue-theme-original.css
+index-*-20261220-*.html
+index.html.before-*

@@ -1,0 +1,12 @@
+name = "tpa-almuhajirin-api"
+main = "worker/src/index.js"
+compatibility_date = "2026-12-19"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "tpa-almuhajirin-db"
+database_id = "2a2a140a-3dcb-4d53-b578-87c0a7ae003b"
+migrations_dir = "worker/migrations"
+
+[vars]
+ALLOWED_ORIGIN = "https://tpa-almuhajirin.pages.dev"
