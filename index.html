@@ -3965,39 +3965,48 @@ document.getElementById('admin-login-form').addEventListener('submit', async eve
       const slug = new URLSearchParams(location.search).get('berita');
       if (!slug) return;
       const item = (state.news || []).find(news => news.slug === slug);
-      const oldPage = document.getElementById('news-standalone-page');
-      if (oldPage) oldPage.remove();
+      document.getElementById('news-standalone-page')?.remove();
+
       const page = document.createElement('div');
       page.id = 'news-standalone-page';
-      page.className = 'fixed inset-0 z-[9999] overflow-y-auto bg-[#050914] text-white';
+      page.className = 'fixed inset-0 z-[9999] overflow-y-auto bg-white text-[#202124]';
+      page.style.colorScheme = 'light';
       const homeUrl = location.pathname + location.hash;
       const closePage = () => {
         history.replaceState({}, '', homeUrl);
         page.remove();
       };
+
       if (!item) {
-        page.innerHTML = `<div class="max-w-3xl mx-auto px-6 py-20 text-center"><h1 class="text-2xl font-bold">Berita tidak ditemukan</h1><p class="text-slate-400 mt-3">Tautan mungkin sudah tidak berlaku atau berita telah dihapus.</p><button id="news-close" class="mt-6 px-5 py-2.5 rounded-xl bg-white/10">Kembali ke website</button></div>`;
+        page.innerHTML = '<div class="min-h-screen bg-white px-6 py-24 text-center text-[#202124]"><h1 class="text-2xl font-bold">Berita tidak ditemukan</h1><p class="mt-3 text-[#6b7280]">Tautan mungkin sudah tidak berlaku atau berita telah dihapus.</p><button id="news-close" class="mt-6 rounded-lg bg-[#16834a] px-5 py-3 font-semibold text-white">Kembali ke website</button></div>';
       } else {
-        const shareUrl = location.href;
+        const body = Array.isArray(item.blocks) && item.blocks.length
+          ? item.blocks.map(block => {
+              if (block.type === 'image') return block.src ? '<figure class="my-8"><img src="' + escapeAttr(block.src) + '" alt="" class="w-full h-auto rounded-lg"></figure>' : '';
+              if (block.type === 'heading') return '<h2 class="mt-10 mb-4 text-2xl font-bold leading-snug text-[#202124]">' + escapeHtml(block.text || '') + '</h2>';
+              if (block.type === 'quote') return '<blockquote class="my-8 border-l-4 border-[#16834a] bg-[#f7faf8] px-5 py-4 text-lg italic leading-8 text-[#454b46]">' + escapeHtml(block.text || '') + '</blockquote>';
+              return block.text ? '<p class="mb-6 text-base leading-[1.9] text-[#3f4449]">' + escapeHtml(block.text) + '</p>' : '';
+            }).join('')
+          : '<div class="whitespace-pre-wrap break-words text-base leading-[1.9] text-[#3f4449]">' + escapeHtml(item.content || '') + '</div>';
+
         page.innerHTML = `
-          <header class="sticky top-0 bg-[#050914]/90 backdrop-blur-xl border-b border-white/10">
-            <div class="max-w-4xl mx-auto px-5 py-4 flex items-center justify-between gap-3">
-              <span class="font-bold text-sm">TPA Al-Muhajirin Palie</span>
-              <button id="news-close" class="px-4 py-2 rounded-xl bg-white/10 text-xs font-semibold">Kembali</button>
+          <header class="sticky top-0 z-20 border-b border-[#e8e8e8] bg-white/95 backdrop-blur">
+            <div class="mx-auto flex max-w-5xl items-center justify-between gap-4 px-5 py-4">
+              <div><div class="text-lg font-extrabold tracking-tight text-[#171717]">BERITA TPA</div><div class="text-[11px] font-medium tracking-wide text-[#777]">AL-MUHAJIRIN PALIE</div></div>
+              <button id="news-close" class="rounded-lg border border-[#dedede] bg-white px-4 py-2.5 text-xs font-semibold text-[#333] hover:bg-[#f5f5f5]">← Kembali</button>
             </div>
           </header>
-          <main class="max-w-3xl mx-auto px-5 py-10 sm:py-14">
-            ${item.image ? `<img src="${escapeAttr(item.image)}" alt="${escapeAttr(item.title)}" class="w-full max-h-[420px] object-cover rounded-2xl border border-white/10 mb-8">` : ''}
-            <p class="text-sm text-emerald-300 font-medium">${escapeHtml(item.date)}</p>
-            <h1 class="font-display text-3xl sm:text-4xl font-bold leading-tight mt-3">${escapeHtml(item.title)}</h1>
-            <div class="mt-8 text-[15px] sm:text-base leading-8 text-slate-200 whitespace-pre-wrap break-words">${Array.isArray(item.blocks) && item.blocks.length ? item.blocks.map(block => block.type === "image" ? (block.src ? `<img src="${escapeAttr(block.src)}" alt="" class="w-full rounded-xl my-6">` : "") : block.type === "heading" ? `<h2 class="text-2xl font-bold text-white mt-8 mb-3">${escapeHtml(block.text || "")}</h2>` : block.type === "quote" ? `<blockquote class="border-l-2 border-emerald-400 pl-4 my-6 italic text-slate-300">${escapeHtml(block.text || "")}</blockquote>` : `<p class="mb-5">${escapeHtml(block.text || "")}</p>`).join("") : escapeHtml(item.content)}</div>
-            <div class="mt-10 pt-6 border-t border-white/10 flex flex-wrap gap-3">
-              <button id="news-share" class="px-5 py-3 rounded-xl bg-emerald-500/20 border border-emerald-400/30 text-sm font-semibold text-emerald-200">Bagikan berita</button>
-              <button id="news-copy" class="px-5 py-3 rounded-xl bg-white/10 text-sm font-semibold">Salin tautan</button>
-            </div>
+          <main class="mx-auto max-w-3xl px-5 pb-16 pt-9 sm:px-8 sm:pt-14">
+            <div class="mb-5"><span class="inline-flex rounded-md bg-[#e8f5ed] px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-[#16834a]">${escapeHtml(item.category || 'BERITA TPA')}</span></div>
+            <h1 class="break-words text-[30px] font-extrabold leading-[1.2] tracking-tight text-[#171717] sm:text-[40px]">${escapeHtml(item.title)}</h1>
+            <div class="mt-5 flex flex-wrap items-center gap-3 border-b border-[#ededed] pb-6 text-xs text-[#777]"><span class="font-semibold text-[#444]">TPA Al-Muhajirin Palie</span>${item.date ? '<span>•</span><time>' + escapeHtml(item.date) + '</time>' : ''}</div>
+            ${item.image ? '<figure class="my-7"><img src="' + escapeAttr(item.image) + '" alt="' + escapeAttr(item.title) + '" class="max-h-[480px] w-full rounded-lg bg-[#f2f2f2] object-cover"></figure>' : ''}
+            <article class="break-words pt-2">${body}</article>
+            <div class="mt-12 border-t border-[#e8e8e8] pt-7"><p class="mb-4 text-sm font-bold text-[#333]">Bagikan berita ini</p><div class="flex flex-wrap gap-3"><button id="news-share" class="rounded-lg bg-[#16834a] px-5 py-3 text-sm font-semibold text-white hover:bg-[#116b3c]">Bagikan berita</button><button id="news-copy" class="rounded-lg border border-[#dedede] bg-white px-5 py-3 text-sm font-semibold text-[#333] hover:bg-[#f5f5f5]">Salin tautan</button></div></div>
           </main>
-          <footer class="text-center text-xs text-slate-500 py-8">TPA Al-Muhajirin Palie</footer>`;
+          <footer class="border-t border-[#eeeeee] bg-[#fafafa] px-5 py-8 text-center text-xs text-[#888]">© TPA Al-Muhajirin Palie</footer>`;
       }
+
       document.body.appendChild(page);
       page.querySelector('#news-close')?.addEventListener('click', closePage);
       page.querySelector('#news-copy')?.addEventListener('click', async () => {
@@ -4021,7 +4030,7 @@ document.getElementById('admin-login-form').addEventListener('submit', async eve
       });
     }
 
-    /* =====================================================================
+/* =====================================================================
        12. SCROLL REVEAL & KPI COUNT-UP
        ===================================================================== */
     const revealObs = new IntersectionObserver((entries) => {
