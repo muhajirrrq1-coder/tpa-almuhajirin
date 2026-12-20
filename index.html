@@ -1647,6 +1647,7 @@ body[data-site-theme="green"] #admin-modal #admin-content [data-managed-delete],
     <a href="#program" class="mobile-nav-link px-4 py-3 rounded-xl text-sm font-medium text-slate-200 hover:bg-white/5">Program</a>
     <a href="#pengurus" class="mobile-nav-link px-4 py-3 rounded-xl text-sm font-medium text-slate-200 hover:bg-white/5">Pengurus</a>
     <a href="#galeri" class="mobile-nav-link px-4 py-3 rounded-xl text-sm font-medium text-slate-200 hover:bg-white/5">Galeri Kegiatan</a>
+    <a href="#berita-terbaru" class="mobile-nav-link px-4 py-3 rounded-xl text-sm font-medium text-slate-200 hover:bg-white/5">Berita</a>
     <a href="#kontak" class="mobile-nav-link px-4 py-3 rounded-xl text-sm font-medium text-slate-200 hover:bg-white/5">Pendaftaran & Kontak</a>
     <button type="button" id="mobile-admin-btn" class="mt-1 px-4 py-3 rounded-xl text-sm font-medium text-emerald-300 bg-emerald-500/10 border border-emerald-500/25 flex items-center gap-2">
       <i data-lucide="shield-check" class="w-4 h-4"></i> Panel Admin
@@ -3526,9 +3527,9 @@ document.getElementById('admin-login-form').addEventListener('submit', async eve
       const items = [...(state.news || [])].sort((a,b) =>
         String(b.date || '').localeCompare(String(a.date || ''))
       );
-      section.classList.toggle('hidden', items.length === 0);
+      section.classList.remove('hidden');
 
-      list.innerHTML = items.map(item => {
+      list.innerHTML = items.length ? items.map(item => {
         const date = item.date ? new Date(item.date + 'T00:00:00').toLocaleDateString('id-ID', {
           day: 'numeric', month: 'long', year: 'numeric'
         }) : '';
@@ -3547,7 +3548,7 @@ document.getElementById('admin-login-form').addEventListener('submit', async eve
               </div>
             </a>
           </article>`;
-      }).join('');
+      }).join("") : `<div class="col-span-full rounded-2xl border border-white/10 bg-white/[0.04] p-8 text-center text-slate-400">Belum ada berita terbaru.</div>`;
 
       if (window.lucide) lucide.createIcons();
     }
