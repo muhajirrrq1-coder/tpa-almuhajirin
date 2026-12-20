@@ -158,7 +158,7 @@ async function recordFailedLogin(env, ipHash) {
   const now = Math.floor(Date.now() / 1000);
   await env.DB.prepare(
     "INSERT INTO admin_login_attempts (ip_hash, attempts, window_start, blocked_until) VALUES (?, 1, ?, 0) ON CONFLICT(ip_hash) DO UPDATE SET attempts = CASE WHEN window_start <= ? THEN 1 ELSE attempts + 1 END, window_start = CASE WHEN window_start <= ? THEN excluded.window_start ELSE window_start END, blocked_until = CASE WHEN (CASE WHEN window_start <= ? THEN 1 ELSE attempts + 1 END) >= 5 THEN ? ELSE 0 END"
-  ).bind(ipHash, now, now - 900, now - 900, now - 900, now + 900).run();
+  ).bind(ipHash, now, now - 900, now - 900, now - 900, now + 60).run();
 }
 
 async function clearFailedLogins(env, ipHash) {
@@ -243,7 +243,7 @@ async function handle(request, env) {
 
     if (loginLimit.blocked) {
       return json({
-        error: "Terlalu banyak percobaan login. Coba lagi dalam 15 menit.",
+        error: "Terlalu banyak percobaan login. Coba lagi dalam 1 menit.",
         retryAfter: loginLimit.retryAfter
       }, 429, {
         ...originHeaders,
