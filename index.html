@@ -72,30 +72,6 @@
         radial-gradient(ellipse 45% 40% at 50% 80%, rgba(29, 78, 216, 0.12), transparent 70%);
     }
 
-    /* Preloader */
-    #preloader {
-      position: fixed;
-      inset: 0;
-      z-index: 100;
-      background: radial-gradient(circle at 50% 45%, #091d4a 0%, #030714 60%, #010309 100%);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      transition: opacity 0.65s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.65s ease;
-    }
-    #preloader.hidden-loader {
-      opacity: 0;
-      visibility: hidden;
-      pointer-events: none;
-    }
-    #lightning-canvas {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      pointer-events: none;
-    }
-
     /* Gradient Text */
     .text-gradient-brand {
       background: linear-gradient(100deg, #3b82f6 0%, #2563eb 38%, #10b981 100%);
@@ -966,13 +942,6 @@ body[data-site-theme="green"] .bg-slate-900 i[data-lucide],body[data-site-theme=
 }
 
 
-/* PRELOADER DISABLED — MAIN PAGE OPENS DIRECTLY */
-body[data-site-theme="green"] #preloader{
-  display: none !important;
-  visibility: hidden !important;
-  pointer-events: none !important;
-}
-
 /* ADMIN PANEL — PREMIUM DARK GLASS RESTORE */
 
 /* Admin modal surface */
@@ -1415,30 +1384,6 @@ body[data-site-theme="green"] #admin-modal #admin-content [data-managed-delete],
         radial-gradient(ellipse 45% 40% at 50% 80%, rgba(29, 78, 216, 0.12), transparent 70%);
     }
 
-    /* Preloader */
-    #preloader {
-      position: fixed;
-      inset: 0;
-      z-index: 100;
-      background: radial-gradient(circle at 50% 45%, #091d4a 0%, #030714 60%, #010309 100%);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      transition: opacity 0.65s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.65s ease;
-    }
-    #preloader.hidden-loader {
-      opacity: 0;
-      visibility: hidden;
-      pointer-events: none;
-    }
-    #lightning-canvas {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      pointer-events: none;
-    }
-
     /* Gradient Text */
     .text-gradient-brand {
       background: linear-gradient(100deg, #3b82f6 0%, #2563eb 38%, #10b981 100%);
@@ -1659,33 +1604,6 @@ body[data-site-theme="green"] #admin-modal #admin-content [data-managed-delete],
   <!-- Continuous Starfield & Nebula Canvas -->
   <canvas id="starfield-canvas"></canvas>
   <div class="nebula-layer"></div>
-
-  <!-- 1. PRELOADER (1:1 Lightning & Loading Bar Replica) -->
-  <div id="preloader" role="status" aria-label="Memuat website">
-    <canvas id="lightning-canvas"></canvas>
-    <div class="relative z-10 text-center px-6 max-w-2xl w-full">
-      <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/5 border border-white/10 text-xs font-medium text-emerald-300 mb-5 tracking-wider uppercase">
-        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-        Profil Resmi Lembaga
-      </div>
-      <h1 class="font-display text-3xl sm:text-5xl md:text-6xl font-extrabold tracking-tight leading-tight">
-        <span class="text-white block mb-1">Selamat Datang di</span>
-        <span class="text-gradient-brand block">TPA Al-Muhajirin Palie</span>
-      </h1>
-      <div class="mt-9 max-w-xs sm:max-w-sm mx-auto">
-        <div class="flex items-center justify-between text-xs font-medium text-slate-300 mb-2">
-          <span>Memuat</span>
-          <span id="loader-pct">0%</span>
-        </div>
-        <div class="h-1 w-full rounded-full bg-white/10 overflow-hidden">
-          <div id="loader-bar" class="h-full w-0 rounded-full bg-gradient-to-r from-blue-400 via-sky-300 to-emerald-400 transition-all duration-100"></div>
-        </div>
-      </div>
-      <button type="button" id="skip-loader" class="mt-7 text-xs text-slate-400 hover:text-white transition underline underline-offset-4">
-        Lewati animasi
-      </button>
-    </div>
-  </div>
 
   <!-- 2. FLOATING PILL NAVBAR (1:1 Centered Reference + Active Mascot Indicator) -->
   <header class="fixed top-5 left-0 right-0 z-50 px-4 flex justify-center pointer-events-none">
@@ -2635,98 +2553,6 @@ function showToast(msg, type = 'info') {
       resize();
       window.addEventListener('resize', resize);
       requestAnimationFrame(draw);
-    })();
-
-    /* =====================================================================
-       2. PRELOADER LIGHTNING BOLT CANVAS (1:1 Reference Replica)
-       ===================================================================== */
-    (function initPreloader() {
-      const preloader = document.getElementById('preloader');
-      const canvas = document.getElementById('lightning-canvas');
-      const ctx = canvas.getContext('2d');
-      const bar = document.getElementById('loader-bar');
-      const pctEl = document.getElementById('loader-pct');
-      let rafId = null;
-      let done = false;
-
-      function resize() {
-        canvas.width = window.innerWidth;
-        canvas.height = window.innerHeight;
-      }
-      resize();
-      window.addEventListener('resize', resize);
-
-      function drawBolt(seed) {
-        const w = canvas.width, h = canvas.height;
-        ctx.clearRect(0, 0, w, h);
-
-        // Ambient glow behind bolt
-        const grad = ctx.createRadialGradient(w * 0.5, h * 0.5, 20, w * 0.5, h * 0.5, Math.min(w, h) * 0.55);
-        grad.addColorStop(0, 'rgba(5, 150, 105, 0.25)');
-        grad.addColorStop(0.5, 'rgba(16, 185, 129, 0.10)');
-        grad.addColorStop(1, 'transparent');
-        ctx.fillStyle = grad;
-        ctx.fillRect(0, 0, w, h);
-
-        // Draw jagged electric emerald-emerald lightning
-        const steps = 26;
-        let x = w * 0.52;
-        const pts = [{ x, y: 0 }];
-        for (let i = 1; i <= steps; i++) {
-          const y = (h / steps) * i;
-          const jitter = Math.sin(i * 1.9 + seed * 0.14) * 34 + (Math.random() - 0.5) * 16;
-          x = Math.max(w * 0.28, Math.min(w * 0.72, w * 0.5 + jitter));
-          pts.push({ x, y });
-        }
-
-        // Outer glow stroke
-        ctx.save();
-        ctx.beginPath();
-        pts.forEach((p, idx) => idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y));
-        ctx.strokeStyle = 'rgba(56, 189, 248, 0.45)';
-        ctx.lineWidth = 10;
-        ctx.shadowColor = '#34d399';
-        ctx.shadowBlur = 32;
-        ctx.stroke();
-
-        // Inner bright white core
-        ctx.strokeStyle = 'rgba(235, 250, 255, 0.92)';
-        ctx.lineWidth = 2.6;
-        ctx.stroke();
-        ctx.restore();
-      }
-
-      let progress = 0;
-      let frame = 0;
-      function finishLoader() {
-        if (done) return;
-        done = true;
-        if (rafId) cancelAnimationFrame(rafId);
-        bar.style.width = '100%';
-        pctEl.textContent = '100%';
-        setTimeout(() => {
-          preloader.classList.add('hidden-loader');
-          updateNavIndicator();
-        }, 200);
-      }
-
-      function tick() {
-        if (done) return;
-        frame++;
-        if (frame % 3 === 0) drawBolt(frame);
-        progress = Math.min(100, progress + 1.8);
-        bar.style.width = progress + '%';
-        pctEl.textContent = Math.round(progress) + '%';
-        if (progress >= 100) {
-          finishLoader();
-          return;
-        }
-        rafId = requestAnimationFrame(tick);
-      }
-
-      document.getElementById('skip-loader').addEventListener('click', finishLoader);
-      rafId = requestAnimationFrame(tick);
-      setTimeout(finishLoader, 2400);
     })();
 
     /* =====================================================================
