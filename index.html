@@ -4008,6 +4008,9 @@ document.getElementById('admin-login-form').addEventListener('submit', async eve
       }
 
       document.body.appendChild(page);
+      const scrollbarStyle = document.createElement("style");
+      scrollbarStyle.textContent = "#news-standalone-page{scrollbar-width:none;-ms-overflow-style:none}#news-standalone-page::-webkit-scrollbar{display:none}";
+      page.appendChild(scrollbarStyle);
       page.querySelector('#news-close')?.addEventListener('click', closePage);
       page.querySelector('#news-copy')?.addEventListener('click', async () => {
         try {
